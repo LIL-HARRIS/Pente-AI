@@ -18,7 +18,7 @@ from .game import (
     Player,
 )
 from .heuristics import (
-    count_vulnerable_pairs,
+    # count_vulnerable_pairs,
     evaluate,
     score_capture_progress,
     score_patterns,
@@ -50,7 +50,7 @@ __all__ = [
     "minimax",
     "order_moves",
     "terminal_score",
-    "count_vulnerable_pairs",
+    # "count_vulnerable_pairs",
     "evaluate",
     "score_capture_progress",
     "score_patterns",
