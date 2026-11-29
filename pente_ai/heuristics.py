@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from .game import PenteGame, Player
+from .game import Move, PenteGame, Player
 from .enums import Stone, Heuristic
 
 DEFENSE_BIAS = 1.1
 
 
-def evaluate(game: PenteGame, player: Player) -> int:
+def evaluate(game: PenteGame, player: Player, move: Move, depth_remaining: int) -> int:
     """Score a non-terminal position from ``player``'s perspective."""
     #TODO: Implement a function that evaluates the game state and returns a score based on the current player's perspective.
     raise NotImplementedError
