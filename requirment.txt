@@ -1,0 +1,89 @@
+PENTE AI - SETUP AND RUN INSTRUCTIONS
+======================================
+
+1. REQUIREMENTS
+---------------
+Python 3.9 or newer
+  Check your version:  py --version
+
+Libraries to install:
+  customtkinter     (modern-looking widgets used by the GUI)
+
+Libraries that come with Python (nothing to install):
+  tkinter           (window and canvas for the GUI)
+  dataclasses, enum, typing   (used by the game files)
+
+Note: tkinter is included with the standard Windows installer for Python.
+If you get "No module named tkinter", re-run the Python installer, choose
+"Modify", and make sure "tcl/tk and IDLE" is ticked.
+
+
+2. INSTALL THE LIBRARY
+----------------------
+Open a terminal (in VS Code: Terminal > New Terminal) and run:
+
+  py -m pip install customtkinter
+
+If you prefer a requirements file, create requirements.txt containing the
+single line:
+
+  customtkinter
+
+and then run:
+
+  py -m pip install -r requirements.txt
+
+
+3. PROJECT LAYOUT
+-----------------
+main.py must sit in the repo root, NEXT TO the pente_ai folder (not inside it):
+
+  Pente-AI/
+  |-- main.py
+  |-- pente_ai/
+      |-- __init__.py
+      |-- ai_engine.py
+      |-- enums.py
+      |-- game.py
+      |-- gui.py
+      |-- heuristics.py
+
+
+4. HOW TO RUN
+-------------
+1) Open a terminal and go to the repo root. The quotes are needed because
+   of the space in "AI project":
+
+     cd "D:\AI project\Pente-AI"
+
+2) Start the program:
+
+     py main.py
+
+   (If "py" is not recognized, try:  python main.py)
+
+3) The Pente AI window should open. Close it with the X button.
+
+IMPORTANT: always run main.py from the Pente-AI folder. Do NOT run files
+inside pente_ai directly (for example gui.py), because they use relative
+imports and will fail with:
+  "ImportError: attempted relative import with no known parent package"
+
+
+5. COMMON ERRORS
+----------------
+ModuleNotFoundError: No module named 'customtkinter'
+  -> Run step 2. Make sure pip and python belong to the same install by
+     using "py -m pip install customtkinter".
+
+ModuleNotFoundError: No module named 'pente_ai'
+  -> You are in the wrong folder. Do step 4, part 1 again.
+
+ImportError: cannot import name '...' from 'pente_ai.heuristics'
+  -> pente_ai/__init__.py imports a function that heuristics.py does not
+     define. Remove the missing name from both the import block and the
+     __all__ list in __init__.py, or ask the teammate who owns the file.
+
+NotImplementedError
+  -> The game rules in game.py are still stubs. Clicking the board will
+     raise this until the rules are implemented.
