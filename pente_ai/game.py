@@ -51,15 +51,11 @@ class PenteGame:
     # start legal moves fns
     def in_bounds(row: int, col: int) -> bool:
         """Return whether a board coordinate is within the 19×19 grid."""
-        raise NotImplementedError
+        return 0 <= row < BOARD_SIZE and 0 <= col < BOARD_SIZE
 
     def is_legal_move(self, row: int, col: int) -> bool:
         """Check bounds, vacancy, and whether the game is still active."""
-        raise NotImplementedError
-
-    def legal_moves(self) -> list[Move]:
-        """Return all legal moves, without AI-specific candidate pruning."""
-        raise NotImplementedError
+        return self.in_bounds(row, col) and self.board[row][col] == Stone.EMPTY and self.winner is None
     # end legal moves fns
 
     # start game state fns
