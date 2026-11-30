@@ -2,7 +2,7 @@
 
 An intelligent Pente player. The AI uses Minimax, alpha-beta pruning, and heuristic evaluation.
 
-## Planned architecture
+## Architecture
 
 ```text
              User interface
@@ -111,7 +111,7 @@ The Python files define these interfaces only. Each function and method currentl
 
 ## Rules of the game
 
-These are the rules planned for this project, based on the written assignment. They intentionally use its White-first turn order.
+These are the rules based on the written assignment. They intentionally use its White-first turn order.
 
 ### Board and turn order
 
@@ -155,7 +155,17 @@ pente_ai/
   game.py          # Board state and rules
   heuristics.py    # Position evaluation
   ai_engine.py     # Candidate generation and Minimax/alpha-beta
+  enums.py         # game enums
+  gui.py           # game GUI built with tkinter
+
+main.py            # Start the game GUI 
 ```
+
+## install requirments 
+```
+pip install -r requirment.txt
+```
+
 ## references
 
 **Live website:** https://www.pente.org/gameServer/mmai/

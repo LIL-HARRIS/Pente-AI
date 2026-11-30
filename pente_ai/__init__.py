@@ -6,7 +6,7 @@ from .ai_engine import (
     immediate_winning_moves,
     minimax,
     order_moves,
-    terminal_score,
+    node_score,
 )
 from .game import (
     BOARD_SIZE,
@@ -18,7 +18,6 @@ from .game import (
     Player,
 )
 from .heuristics import (
-    # count_vulnerable_pairs,
     evaluate,
     score_capture_progress,
     score_patterns,
@@ -49,8 +48,7 @@ __all__ = [
     "immediate_winning_moves",
     "minimax",
     "order_moves",
-    "terminal_score",
-    # "count_vulnerable_pairs",
+    "node_score",
     "evaluate",
     "score_capture_progress",
     "score_patterns",
