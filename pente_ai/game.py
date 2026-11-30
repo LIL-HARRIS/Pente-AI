@@ -72,35 +72,156 @@ class PenteGame:
         raise NotImplementedError
     # end game state fns
 
+
     # start capture and win checking fns
     def find_captures(self, row: int, col: int, player: Player) -> list[Coordinate]:
         """Find enemy stone coordinates captured by a move at this point."""
-        raise NotImplementedError
+
+        if not self.in_bounds(row, col):
+            return []
+
+        if self.board[row][col] != player:
+            return []
+
+        opponent = Stone.BLACK if player == Stone.WHITE else Stone.WHITE
+
+        directions = [
+            (-1, -1), (-1, 0), (-1, 1),
+            (0, -1),           (0, 1),
+            (1, -1),  (1, 0),  (1, 1),
+        ]
+
+        captured_positions = []
+
+        for dr, dc in directions:
+            positions = [
+                (row + dr * distance, col + dc * distance)
+                for distance in (1, 2, 3)
+            ]
+
+            if not all(
+                self.in_bounds(r, c)
+                for r, c in positions
+            ):
+                continue
+
+            first, second, third = positions
+
+            if (
+                self.board[first[0]][first[1]] == opponent
+                and self.board[second[0]][second[1]] == opponent
+                and self.board[third[0]][third[1]] == player
+            ):
+                captured_positions.extend([first, second])
+
+        return list(dict.fromkeys(captured_positions))
+
 
     def is_line_win(self, row: int, col: int, player: Player) -> bool:
         """Check for five or more contiguous stones through a given point."""
-        raise NotImplementedError
+
+        if not self.in_bounds(row, col):
+            return False
+
+        if self.board[row][col] != player:
+            return False
+
+        directions = [
+            (0, 1),
+            (1, 0),
+            (1, 1),
+            (1, -1),
+        ]
+
+        for dr, dc in directions:
+            count = 1
+
+            for direction in (1, -1):
+                r = row + dr * direction
+                c = col + dc * direction
+
+                while (
+                    self.in_bounds(r, c)
+                    and self.board[r][c] == player
+                ):
+                    count += 1
+                    r += dr * direction
+                    c += dc * direction
+
+            if count >= 5:
+                return True
+
+        return False
+
 
     def is_capture_win(self, player: Player) -> bool:
         """Check whether the player has captured at least ten stones."""
-        raise NotImplementedError
+
+        return self.captures[player] >= 10
+
 
     def check_winner(self, row: int, col: int, player: Player) -> Player | None:
-        """Return the winner after a move, or ``None`` if play continues."""
-        raise NotImplementedError
+        """Return the winner after a move, or None if play continues."""
+
+        if self.is_line_win(row, col, player):
+            return player
+
+        if self.is_capture_win(player):
+            return player
+
+        return None
+
 
     def has_line_win(self, player: Player) -> bool:
         """Check whether the player's current board position contains a five."""
-        raise NotImplementedError
+
+        for row in range(BOARD_SIZE):
+            for col in range(BOARD_SIZE):
+                if (
+                    self.board[row][col] == player
+                    and self.is_line_win(row, col, player)
+                ):
+                    return True
+
+        return False
+
 
     def is_game_over(self) -> bool:
         """Return whether a winner exists or no legal moves remain."""
-        raise NotImplementedError
+
+        if self.winner is not None:
+            return True
+
+        return all(
+            self.board[row][col] != Stone.EMPTY
+            for row in range(BOARD_SIZE)
+            for col in range(BOARD_SIZE)
+        )
+
 
     def is_draw(self) -> bool:
         """Return whether the board is full and neither player has won."""
-        raise NotImplementedError
+
+        board_full = all(
+            self.board[row][col] != Stone.EMPTY
+            for row in range(BOARD_SIZE)
+            for col in range(BOARD_SIZE)
+        )
+
+        if not board_full:
+            return False
+
+        if self.winner is not None:
+            return False
+
+        for player in (Stone.WHITE, Stone.BLACK):
+            if self.has_line_win(player) or self.is_capture_win(player):
+                return False
+
+        return True
+
     # end capture and win checking fns
+
 
     # copy of game state for analysis or display
     def copy(self) -> PenteGame:
