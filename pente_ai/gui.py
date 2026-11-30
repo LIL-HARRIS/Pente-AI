@@ -4,7 +4,12 @@ from .enums import Stone
 from .game import PenteGame
 
 BOARD_SIZE = 19
-spacing = 650/18
+CANVAS_SIZE = 650
+MARGIN = 30                                              # empty space around the grid
+spacing = (CANVAS_SIZE - 2 * MARGIN) / (BOARD_SIZE - 1)  # distance between intersections
+STONE_RADIUS = spacing * 0.42                            # stone size scales with the grid
+STAR_RADIUS = 4
+STAR_POINTS = [(r, c) for r in (3, 9, 15) for c in (3, 9, 15)]
 
 
 # ---- Theme colors (edit these to restyle everything) ----
@@ -65,8 +70,8 @@ class PenteApp:
 
         self.board = tk.Canvas(
             board_frame,
-            width=650,
-            height=650,
+            width=CANVAS_SIZE,
+            height=CANVAS_SIZE,
             bg=BOARD_BG,
             highlightthickness=2,
             highlightbackground="#8B5A2B"
@@ -99,73 +104,106 @@ class PenteApp:
         self.reset_btn.pack(pady=20, padx=15, fill="x")
 
         self.board.bind("<Button-1>",self.handle_board_click)
+        self.refresh_panel()
+        self.refresh_board()
 
     def draw_grid(self):
-        for i in range(19):
-            self.board.create_line(0, i*spacing, 650, i*spacing, fill=GRID_COL, width=1)
-            self.board.create_line(i*spacing, 0, i*spacing, 650, fill=GRID_COL, width=1)
+        start = MARGIN
+        end = MARGIN + (BOARD_SIZE - 1) * spacing
+        for i in range(BOARD_SIZE):
+            offset = MARGIN + i * spacing
+            self.board.create_line(start, offset, end, offset, fill=GRID_COL, width=1, tags="grid")
+            self.board.create_line(offset, start, offset, end, fill=GRID_COL, width=1, tags="grid")
+
+        for row, column in STAR_POINTS:
+            x, y = self.board_to_pixel(row, column)
+            self.board.create_oval(
+                x - STAR_RADIUS, y - STAR_RADIUS,
+                x + STAR_RADIUS, y + STAR_RADIUS,
+                fill=GRID_COL, outline=GRID_COL, tags="grid")
+
+    def board_to_pixel(self, row, column):
+        return MARGIN + column * spacing, MARGIN + row * spacing
 
     def run(self):
         self.window.mainloop()
 
     
     def handle_board_click(self, event):
-        row, column = self.get_board_position(event)
+        position = self.get_board_position(event)
+        if position is None:
+            return
+        row, column = position
 
-        # Send the move to game logic here
-        # Receive the result
-
-        # If the move is valid:
-        # draw_stone(row, column, player)
-        pass
+        if self.game.is_legal_move(row, column):
+            self.game.make_move(row, column)
+            self.refresh_board()
+            self.refresh_panel()
 
 
     def get_board_position(self, event):
-        column = round(event.x / spacing)
-        row =  round(event.y / spacing)
-        return row,column
+        column = round((event.x - MARGIN) / spacing)
+        row = round((event.y - MARGIN) / spacing)
+        if not (0 <= row < BOARD_SIZE and 0 <= column < BOARD_SIZE):
+            return None
+        return row, column
 
-    def draw_stone(self ,row, column, player):
-        x = column * spacing
-        y = row * spacing
-        if (player == "white"):
-            self.board.create_oval(
-            x-12,
-            y-12,
-            x+12,
-            y+12,
-            fill="white",
+    def draw_stone(self, row, column, player: Stone):
+        color_name, _ = self.stone_display_info(player)
+        x, y = self.board_to_pixel(row, column)
+        self.board.create_oval(
+            x - STONE_RADIUS,
+            y - STONE_RADIUS,
+            x + STONE_RADIUS,
+            y + STONE_RADIUS,
+            fill=color_name,
             outline="#333333",
-            width = 2,
-            tags="stone")
-        else:
-            self.board.create_oval(
-            x-12,
-            y-12,
-            x+12,
-            y+12,
-            fill="black",
-            outline="#333333",
-            width = 2,
+            width=2,
             tags="stone")
 
+    def stone_display_info (self, player: Stone):
+        if player == Stone.WHITE:
+            return "white" , "White" 
+        if player == Stone.BLACK:
+            return "black", "Black"
+        raise ValueError(f"Unsupported stone for display info: {player!r}")
 
-    def update_turn_indicator(self ,player):
-        if player == "white":
-            self.turn_label.configure(text="White's Turn", fg_color="#EDEDED", text_color=BG_DARK)
-        elif player == "black":
-            self.turn_label.configure(text="Black's Turn", fg_color="black", text_color="white")
+    def update_turn_indicator(self ,player: Stone):
+        color_name , label = self.stone_display_info(player)
+        if color_name == "white":
+            self.turn_label.configure(
+                text=f"{label}'s Turn",
+                fg_color="#EDEDED",
+                text_color=BG_DARK,
+            )
+        elif color_name == "black":
+            self.turn_label.configure(
+                text=f"{label}'s Turn",
+                fg_color="black",
+                text_color="white",
+            )
+    def update_captured_stones(self, player: Stone, count: int):
+        color_name, label = self.stone_display_info(player)
+        if color_name == "white":
+            self.white_captured_label.configure(text=f"{label} Captured: {count}")
+        elif color_name == "black":
+            self.black_captured_label.configure(text=f"{label} Captured: {count}")
 
-    def update_captured_stones(self, player, count):
-        if player == "white":
-            self.white_captured_label.configure(text=f"White Captured: {count}")
-        elif player == "black":
-                self.black_captured_label.configure(text=f"Black Captured: {count}")
-
-    def reset_board(self):
+    def refresh_board(self):
         self.board.delete("stone")
 
-        self.update_turn_indicator("white")
-        self.update_captured_stones("white", 0)
-        self.update_captured_stones("black", 0)
+        for row in range(BOARD_SIZE):
+            for column in range(BOARD_SIZE):
+                stone = self.game.board[row][column]
+                if stone != Stone.EMPTY:
+                    self.draw_stone(row, column, stone)
 
+    def refresh_panel(self):
+        self.update_turn_indicator(self.game.current_player)
+        self.update_captured_stones(Stone.WHITE, self.game.captures[Stone.WHITE])
+        self.update_captured_stones(Stone.BLACK, self.game.captures[Stone.BLACK])
+
+    def reset_board(self):
+        self.game = PenteGame()
+        self.refresh_board()
+        self.refresh_panel()
