@@ -26,6 +26,9 @@ class PenteApp:
         self.game = game
         self.ai_move_fn = ai_move_fn
 
+        self.ai_thinking = False
+        self._ai_job = None
+
         self.window = tk.Tk()
         self.window.title("Pente AI")
         self.window.geometry("1000x750")
@@ -130,6 +133,10 @@ class PenteApp:
 
     
     def handle_board_click(self, event):
+
+        if self.ai_thinking:
+            return
+
         position = self.get_board_position(event)
         if position is None:
             return
@@ -138,6 +145,23 @@ class PenteApp:
         if self.game.is_legal_move(row, column):
             self.game.make_move(row, column)
             self.refresh_board()
+            self.refresh_panel()
+
+            # let the AI reply
+            if self.ai_move_fn and not self.game.is_game_over():
+                self.ai_thinking = True
+                self.turn_label.configure(text="AI thinking...")
+                self._ai_job = self.window.after(500, self.play_ai_move)
+
+    def play_ai_move(self):
+        self._ai_job = None
+        try:
+            move = self.ai_move_fn(self.game)
+            if move is not None:
+                self.game.make_move(*move)
+                self.refresh_board()
+        finally:
+            self.ai_thinking = False   # always unlock, even if the AI crashes
             self.refresh_panel()
 
 
@@ -219,6 +243,10 @@ class PenteApp:
         self.update_captured_stones(Stone.BLACK, self.game.captures[Stone.BLACK])
 
     def reset_board(self):
+        if self._ai_job is not None:
+            self.window.after_cancel(self._ai_job)
+            self._ai_job = None
+        self.ai_thinking = False
         self.game = PenteGame()
         self.refresh_board()
         self.refresh_panel()
