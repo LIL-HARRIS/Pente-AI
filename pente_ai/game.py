@@ -46,6 +46,7 @@ class PenteGame:
     winner: Player | None = None
     last_move: Move | None = None
     move_count: int = 0
+    _history: list[MoveRecord] = field(default_factory=list, repr=False, compare=False)
 
     @staticmethod
     # start legal moves fns
@@ -61,11 +62,61 @@ class PenteGame:
     # start game state fns
     def make_move(self, row: int, col: int) -> MoveRecord:
         """Place a stone, resolve captures, update the turn, and check victory."""
-        raise NotImplementedError
+        if not self.is_legal_move(row, col):
+            raise ValueError(f"Illegal move: ({row}, {col})")
 
-    def undo_move(self, record: MoveRecord) -> None:
+        player = self.current_player
+        record = MoveRecord(
+            move=(row, col),
+            player=player,
+            captured_positions=(),
+            previous_current_player=self.current_player,
+            previous_winner=self.winner,
+            previous_last_move=self.last_move,
+            previous_capture_count=self.captures[player],
+            previous_move_count=self.move_count,
+        )
+
+        self.board[row][col] = player
+        captured = tuple(self.find_captures(row, col, player))
+        if captured != ():
+            record.captured_positions = captured
+            self.captures[player] += 2
+            
+            for captured_row, captured_col in captured:
+                self.board[captured_row][captured_col] = Stone.EMPTY
+
+        self.last_move = (row, col)
+        self.move_count += 1
+        self.winner = self.check_winner(row, col, player)
+        if not self.is_game_over():
+            self.current_player = (
+                Stone.BLACK if player == Stone.WHITE else Stone.WHITE
+            )
+        self._history.append(record)
+        
+        return record
+
+    def undo_move(self) -> None:
         """Restore the entire position to the state before ``record``."""
-        raise NotImplementedError
+        if not self._history:
+            raise ValueError("No moves to undo.")
+
+        record = self._history.pop()
+        row, col = record.move
+        self.board[row][col] = Stone.EMPTY
+
+        if record.captured_positions != ():
+            for captured_row, captured_col in record.captured_positions:
+                self.board[captured_row][captured_col] = (
+                    Stone.BLACK if record.player == Stone.WHITE else Stone.WHITE
+                )
+
+        self.current_player = record.previous_current_player
+        self.winner = record.previous_winner
+        self.last_move = record.previous_last_move
+        self.captures[record.player] = record.previous_capture_count
+        self.move_count = record.previous_move_count
     # end game state fns
 
 
@@ -222,4 +273,11 @@ class PenteGame:
     # copy of game state for analysis or display
     def copy(self) -> PenteGame:
         """Return an independent copy of the position for analysis or display."""
-        raise NotImplementedError
+        new_game = PenteGame()
+        new_game.board = [row.copy() for row in self.board]
+        new_game.current_player = self.current_player
+        new_game.captures = self.captures.copy()
+        new_game.winner = self.winner
+        new_game.last_move = self.last_move
+        new_game.move_count = self.move_count
+        return new_game
