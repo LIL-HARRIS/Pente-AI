@@ -15,7 +15,6 @@ def candidate_moves(game: PenteGame, radius: int = Minimax.RADIUS) -> list[Move]
 
 
     return list_of_moves
-    raise NotImplementedError
 
 
 def order_moves(game: PenteGame, moves: list[Move], player: Player) -> list[Move]:
@@ -53,7 +52,6 @@ def minimax(
         if score >= beta:
             return score
         alpha = max(alpha, score)
-    raise NotImplementedError
 
 
 def node_score(game: PenteGame, player: Player, move: Move, depth_remaining: int) -> float:
