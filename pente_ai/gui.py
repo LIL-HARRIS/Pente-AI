@@ -199,7 +199,22 @@ class PenteApp:
                     self.draw_stone(row, column, stone)
 
     def refresh_panel(self):
-        self.update_turn_indicator(self.game.current_player)
+        if self.game.is_game_over():
+            if self.game.winner is not None:
+                _, label = self.stone_display_info(self.game.winner)
+                self.turn_label.configure(
+                    text=f"{label} wins!",
+                    fg_color=ACCENT,
+                    text_color=BG_DARK,
+                )
+            else:
+                self.turn_label.configure(
+                    text="Draw",
+                    fg_color=ACCENT,
+                    text_color=BG_DARK,
+                )
+        else:
+            self.update_turn_indicator(self.game.current_player)
         self.update_captured_stones(Stone.WHITE, self.game.captures[Stone.WHITE])
         self.update_captured_stones(Stone.BLACK, self.game.captures[Stone.BLACK])
 
