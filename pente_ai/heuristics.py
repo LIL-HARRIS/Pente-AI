@@ -5,9 +5,6 @@ from __future__ import annotations
 from .game import BOARD_SIZE, Move, PenteGame, Player
 from .enums import Stone, Heuristic
 
-DEFENSE_BIAS = 1.1
-
-
 _WIN_SCORE = 1_000_000
 
 
@@ -18,102 +15,203 @@ def evaluate(game: PenteGame, player: Player, move: Move, depth_remaining: int) 
     opponent = Stone.BLACK if player == Stone.WHITE else Stone.WHITE
 
     winner = game.winner
-    if winner is None:
-        try:
-            winner = game.check_winner(move[0], move[1], player)
-            if winner is None:
-                winner = game.check_winner(move[0], move[1], opponent)
-        except NotImplementedError:
-            winner = None
+    row, col = move
+    if (
+        winner is None
+        and _BoardHelper.in_bounds(row, col)
+        and game.board[row][col] == player
+    ):
+        winner = game.check_winner(row, col, player)
 
     if winner is not None:
         terminal = _WIN_SCORE + max(depth_remaining, 0)
         return terminal if winner == player else -terminal
 
+    pattern_scores, vulnerable_scores = _score_patterns_for_both(game)
     player_score = (
-        score_patterns(game, player)
+        pattern_scores[player]
         + score_capture_progress(game, player)
-        + score_vulnerable_pairs(game, player)
+        + vulnerable_scores[player]
     )
     opponent_score = (
-        score_patterns(game, opponent)
+        pattern_scores[opponent]
         + score_capture_progress(game, opponent)
-        + score_vulnerable_pairs(game, opponent)
+        + vulnerable_scores[opponent]
     )
 
-    return int(round(player_score - DEFENSE_BIAS * opponent_score))
+    return player_score - opponent_score
 
 
 def score_patterns(game: PenteGame, player: Player) -> int:
-    """Score contiguous and split line patterns for one player."""
+    """Score maximal runs plus one-gap threes and fours in four directions."""
     _BoardHelper.validate_inputs(game, player)
 
-    board = game.board
+    return _score_patterns_for_both(game)[0][player]
+
+
+def _score_patterns_for_both(
+    game: PenteGame,
+) -> tuple[dict[Player, int], dict[Player, int]]:
+    """Return cached pattern and vulnerable-pair totals for both players."""
+    cache = game._pattern_cache
+    required = {"lines", "totals", "vulnerable_totals"}
+    if not isinstance(cache, dict) or not required.issubset(cache):
+        line_scores = {}
+        totals = {Stone.WHITE: 0, Stone.BLACK: 0}
+        vulnerable_totals = {Stone.WHITE: 0, Stone.BLACK: 0}
+        for key in _all_line_keys():
+            pattern_scores, vulnerable_scores = _line_scores_for_both(game, key)
+            line_scores[key] = (pattern_scores, vulnerable_scores)
+            for side, value in pattern_scores.items():
+                totals[side] += value
+            for side, value in vulnerable_scores.items():
+                vulnerable_totals[side] += value
+        cache = {
+            "lines": line_scores,
+            "totals": totals,
+            "vulnerable_totals": vulnerable_totals,
+        }
+        game._pattern_cache = cache
+    return cache["totals"], cache["vulnerable_totals"]
+
+
+def _all_line_keys() -> list[tuple[int, int, int, int]]:
+    """List each row, column, and diagonal exactly once."""
     directions = ((0, 1), (1, 0), (1, 1), (1, -1))
-    total_score = 0
+    keys = []
+    for dr, dc in directions:
+        for row in range(BOARD_SIZE):
+            for col in range(BOARD_SIZE):
+                if not _BoardHelper.in_bounds(row - dr, col - dc):
+                    keys.append((dr, dc, row, col))
+    return keys
 
-    for row in range(BOARD_SIZE):
-        for col in range(BOARD_SIZE):
-            cell = board[row][col]
 
-            if cell == player:
-                for dr, dc in directions:
-                    prev_r, prev_c = row - dr, col - dc
-                    if _BoardHelper.in_bounds(prev_r, prev_c) and board[prev_r][prev_c] == player:
+def _line_coordinates(key: tuple[int, int, int, int]) -> list[tuple[int, int]]:
+    dr, dc, row, col = key
+    coordinates = []
+    while _BoardHelper.in_bounds(row, col):
+        coordinates.append((row, col))
+        row += dr
+        col += dc
+    return coordinates
+
+
+def _line_scores_for_both(
+    game: PenteGame,
+    key: tuple[int, int, int, int],
+) -> tuple[dict[Player, int], dict[Player, int]]:
+    """Score patterns and vulnerable pairs for both players on one line."""
+    line = [game.board[row][col] for row, col in _line_coordinates(key)]
+    scores = {Stone.WHITE: 0, Stone.BLACK: 0}
+    vulnerable = {Stone.WHITE: 0, Stone.BLACK: 0}
+    for side in scores:
+        index = 0
+        while index < len(line):
+            if line[index] != side:
+                index += 1
+                continue
+
+            end = index + 1
+            while end < len(line) and line[end] == side:
+                end += 1
+            length = end - index
+            open_ends = int(index > 0 and line[index - 1] == Stone.EMPTY) + int(
+                end < len(line) and line[end] == Stone.EMPTY
+            )
+            opponent = Stone.BLACK if side == Stone.WHITE else Stone.WHITE
+
+            if (
+                length == 2
+                and index > 0
+                and end < len(line)
+                and (
+                    (line[index - 1] == Stone.EMPTY and line[end] == opponent)
+                    or (line[index - 1] == opponent and line[end] == Stone.EMPTY)
+                )
+            ):
+                vulnerable[side] += Heuristic.VULNERABLE_PAIRS.value
+
+            if length >= 5:
+                scores[side] += Heuristic.FIVE_PAIR.value
+            elif length == 4:
+                if open_ends == 2:
+                    scores[side] += Heuristic.FOUR_PAIR_NO_OPPONENT_STONE.value
+                elif open_ends == 1:
+                    scores[side] += Heuristic.FOUR_PAIR_OPPONENT_STONE.value
+            elif length == 3:
+                if open_ends == 2:
+                    scores[side] += Heuristic.THREE_PAIR_NO_OPPONENT_STONE.value
+                elif open_ends == 1:
+                    scores[side] += Heuristic.THREE_PAIR_OPPONENT_STONE.value
+            elif length == 2 and open_ends >= 1:
+                scores[side] += Heuristic.TWO_PAIR.value
+            elif length == 1 and open_ends >= 1:
+                scores[side] += Heuristic.ONE_PAIR.value
+            index = end
+
+        broken_fours: set[int] = set()
+        broken_threes: dict[int, int] = {}
+        for start in range(len(line)):
+            if start + 5 <= len(line):
+                window = line[start : start + 5]
+                if window.count(side) == 4 and window.count(Stone.EMPTY) == 1:
+                    gap = window.index(Stone.EMPTY)
+                    if gap not in (0, 4):
+                        broken_fours.add(start + gap)
+
+            if start + 4 <= len(line):
+                window = line[start : start + 4]
+                if window.count(side) == 3 and window.count(Stone.EMPTY) == 1:
+                    gap = window.index(Stone.EMPTY)
+                    if gap in (0, 3):
                         continue
 
-                    length = _BoardHelper.count_run(board, row, col, dr, dc, player)
-                    after_r, after_c = row + length * dr, col + length * dc
-                    open_ends = int(_BoardHelper.is_open(board, prev_r, prev_c)) + int(
-                        _BoardHelper.is_open(board, after_r, after_c)
+                    open_ends = int(start > 0 and line[start - 1] == Stone.EMPTY) + int(
+                        start + 4 < len(line) and line[start + 4] == Stone.EMPTY
                     )
+                    if open_ends == 2:
+                        value = Heuristic.THREE_PAIR_NO_OPPONENT_STONE.value
+                    elif open_ends == 1:
+                        value = Heuristic.THREE_PAIR_OPPONENT_STONE.value
+                    else:
+                        value = 0
+                    gap_index = start + gap
+                    broken_threes[gap_index] = max(broken_threes.get(gap_index, 0), value)
 
-                    if length >= 5:
-                        total_score += Heuristic.FIVE_PAIR.value
-                    elif length == 4:
-                        if open_ends == 2:
-                            total_score += Heuristic.FOUR_PAIR_NO_OPPONENT_STONE.value
-                        elif open_ends == 1:
-                            total_score += Heuristic.FOUR_PAIR_OPPONENT_STONE.value
-                    elif length == 3:
-                        if open_ends == 2:
-                            total_score += Heuristic.THREE_PAIR_NO_OPPONENT_STONE.value
-                        elif open_ends == 1:
-                            total_score += Heuristic.THREE_PAIR_OPPONENT_STONE.value
-                    elif length == 2 and open_ends >= 1:
-                        total_score += Heuristic.TWO_PAIR.value
-                    elif length == 1 and open_ends >= 1:
-                        total_score += Heuristic.ONE_PAIR.value
+        scores[side] += len(broken_fours) * Heuristic.FOUR_PAIR_NO_OPPONENT_STONE.value
+        scores[side] += sum(broken_threes.values())
+    return scores, vulnerable
 
-            elif cell == Stone.EMPTY:
-                for dr, dc in directions:
-                    left_len = _BoardHelper.count_run(board, row - dr, col - dc, -dr, -dc, player)
-                    if left_len == 0:
-                        continue
-                    right_len = _BoardHelper.count_run(board, row + dr, col + dc, dr, dc, player)
-                    if right_len == 0:
-                        continue
 
-                    combined = left_len + right_len
-                    left_outer_r = row - (left_len + 1) * dr
-                    left_outer_c = col - (left_len + 1) * dc
-                    right_outer_r = row + (right_len + 1) * dr
-                    right_outer_c = col + (right_len + 1) * dc
-                    open_ends = int(_BoardHelper.is_open(board, left_outer_r, left_outer_c)) + int(
-                        _BoardHelper.is_open(board, right_outer_r, right_outer_c)
-                    )
+def _update_pattern_cache(
+    game: PenteGame,
+    changed_positions: tuple[tuple[int, int], ...],
+) -> None:
+    """Recompute only cached lines touched by placed or removed stones."""
+    cache = game._pattern_cache
+    required = {"lines", "totals", "vulnerable_totals"}
+    if not isinstance(cache, dict) or not required.issubset(cache):
+        return
 
-                    if combined >= 4:
-                        total_score += Heuristic.FOUR_PAIR_OPPONENT_STONE.value
-                    elif combined == 3:
-                        if open_ends == 2:
-                            total_score += Heuristic.THREE_PAIR_NO_OPPONENT_STONE.value
-                        elif open_ends == 1:
-                            total_score += Heuristic.THREE_PAIR_OPPONENT_STONE.value
-                    elif combined == 2 and open_ends >= 1:
-                        total_score += Heuristic.TWO_PAIR.value
+    affected = set()
+    for row, col in changed_positions:
+        for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+            start_row, start_col = row, col
+            while _BoardHelper.in_bounds(start_row - dr, start_col - dc):
+                start_row -= dr
+                start_col -= dc
+            affected.add((dr, dc, start_row, start_col))
 
-    return total_score
+    for key in affected:
+        previous_patterns, previous_vulnerable = cache["lines"][key]
+        current_patterns, current_vulnerable = _line_scores_for_both(game, key)
+        for side in (Stone.WHITE, Stone.BLACK):
+            cache["totals"][side] += current_patterns[side] - previous_patterns[side]
+            cache["vulnerable_totals"][side] += (
+                current_vulnerable[side] - previous_vulnerable[side]
+            )
+        cache["lines"][key] = (current_patterns, current_vulnerable)
 
 
 def score_capture_progress(game: PenteGame, player: Player) -> int:
@@ -131,39 +229,9 @@ def score_capture_progress(game: PenteGame, player: Player) -> int:
 
 
 def score_vulnerable_pairs(game: PenteGame, player: Player) -> int:
-    """Return the heuristic penalty for pairs vulnerable to capture."""
+    """Return the cached heuristic penalty for pairs vulnerable to capture."""
     _BoardHelper.validate_inputs(game, player)
-
-    opponent = Stone.BLACK if player == Stone.WHITE else Stone.WHITE
-    board = game.board
-    directions = ((0, 1), (1, 0), (1, 1), (1, -1))
-    vulnerable_count = 0
-
-    for row in range(BOARD_SIZE):
-        for col in range(BOARD_SIZE):
-            if board[row][col] != player:
-                continue
-
-            for dr, dc in directions:
-                prev_r, prev_c = row - dr, col - dc
-                if _BoardHelper.in_bounds(prev_r, prev_c) and board[prev_r][prev_c] == player:
-                    continue
-
-                if _BoardHelper.count_run(board, row, col, dr, dc, player) != 2:
-                    continue
-
-                after_r, after_c = row + 2 * dr, col + 2 * dc
-                if not (_BoardHelper.in_bounds(prev_r, prev_c) and _BoardHelper.in_bounds(after_r, after_c)):
-                    continue
-
-                prev_cell = board[prev_r][prev_c]
-                after_cell = board[after_r][after_c]
-                if (prev_cell == opponent and after_cell == Stone.EMPTY) or (
-                    prev_cell == Stone.EMPTY and after_cell == opponent
-                ):
-                    vulnerable_count += 1
-
-    return vulnerable_count * Heuristic.VULNERABLE_PAIRS.value
+    return _score_patterns_for_both(game)[1][player]
 
 
 class _BoardHelper:

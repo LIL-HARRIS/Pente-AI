@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from copy import deepcopy
 from dataclasses import dataclass, field
 from .enums import Stone
 
@@ -47,6 +49,8 @@ class PenteGame:
     last_move: Move | None = None
     move_count: int = 0
     _history: list[MoveRecord] = field(default_factory=list, repr=False, compare=False)
+    _pattern_cache: object | None = field(default=None, repr=False, compare=False)
+    _occupied_cache: set[Coordinate] | None = field(default=None, repr=False, compare=False)
 
     @staticmethod
     # start legal moves fns
@@ -89,6 +93,10 @@ class PenteGame:
         self.last_move = (row, col)
         self.move_count += 1
         self.winner = self.check_winner(row, col, player)
+        self._refresh_pattern_cache((record.move, *record.captured_positions))
+        if self._occupied_cache is not None:
+            self._occupied_cache.add(record.move)
+            self._occupied_cache.difference_update(record.captured_positions)
         if not self.is_game_over():
             self.current_player = (
                 Stone.BLACK if player == Stone.WHITE else Stone.WHITE
@@ -117,7 +125,47 @@ class PenteGame:
         self.last_move = record.previous_last_move
         self.captures[record.player] = record.previous_capture_count
         self.move_count = record.previous_move_count
+        self._refresh_pattern_cache((record.move, *record.captured_positions))
+        if self._occupied_cache is not None:
+            self._occupied_cache.discard(record.move)
+            self._occupied_cache.update(record.captured_positions)
     # end game state fns
+
+    def _refresh_pattern_cache(self, changed_positions: tuple[Coordinate, ...]) -> None:
+        """Update an initialized heuristic cache for lines touched by a move."""
+        if self._pattern_cache is None:
+            return
+        from .heuristics import _update_pattern_cache
+
+        _update_pattern_cache(self, changed_positions)
+
+    def invalidate_pattern_cache(self) -> None:
+        """Discard board-derived caches after direct edits to ``board``."""
+        self._pattern_cache = None
+        self._occupied_cache = None
+
+    def occupied_positions(self) -> frozenset[Coordinate]:
+        """Return occupied coordinates, building the index on first use."""
+        if self._occupied_cache is None:
+            self._occupied_cache = {
+                (row, col)
+                for row in range(BOARD_SIZE)
+                for col in range(BOARD_SIZE)
+                if self.board[row][col] != Stone.EMPTY
+            }
+        return frozenset(self._occupied_cache)
+
+    def iter_occupied_positions(self) -> Iterator[Coordinate]:
+        """Iterate occupied points without copying the cached index."""
+        if self._occupied_cache is None:
+            self.occupied_positions()
+        return iter(self._occupied_cache)
+
+    def occupied_count(self) -> int:
+        """Return the number of occupied points, building the index once."""
+        if self._occupied_cache is None:
+            self.occupied_positions()
+        return len(self._occupied_cache)
 
 
     # start capture and win checking fns
@@ -239,21 +287,13 @@ class PenteGame:
         if self.winner is not None:
             return True
 
-        return all(
-            self.board[row][col] != Stone.EMPTY
-            for row in range(BOARD_SIZE)
-            for col in range(BOARD_SIZE)
-        )
+        return self.occupied_count() == BOARD_SIZE * BOARD_SIZE
 
 
     def is_draw(self) -> bool:
         """Return whether the board is full and neither player has won."""
 
-        board_full = all(
-            self.board[row][col] != Stone.EMPTY
-            for row in range(BOARD_SIZE)
-            for col in range(BOARD_SIZE)
-        )
+        board_full = self.occupied_count() == BOARD_SIZE * BOARD_SIZE
 
         if not board_full:
             return False
@@ -280,4 +320,8 @@ class PenteGame:
         new_game.winner = self.winner
         new_game.last_move = self.last_move
         new_game.move_count = self.move_count
+        new_game._pattern_cache = deepcopy(self._pattern_cache)
+        new_game._occupied_cache = (
+            self._occupied_cache.copy() if self._occupied_cache is not None else None
+        )
         return new_game
