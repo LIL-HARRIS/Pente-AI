@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from copy import deepcopy
 from dataclasses import dataclass, field
+from typing import TypedDict
 from .enums import Stone
 
 BOARD_SIZE = 19
@@ -12,6 +12,14 @@ Player = Stone
 Coordinate = tuple[int, int]
 Move = Coordinate
 Board = list[list[Stone]]
+LineKey = tuple[int, int, int, int]
+PatternScores = dict[Player, int]
+
+
+class PatternCache(TypedDict):
+    lines: dict[LineKey, tuple[PatternScores, PatternScores]]
+    totals: PatternScores
+    vulnerable_totals: PatternScores
 
 
 def _empty_board() -> Board:
@@ -49,7 +57,7 @@ class PenteGame:
     last_move: Move | None = None
     move_count: int = 0
     _history: list[MoveRecord] = field(default_factory=list, repr=False, compare=False)
-    _pattern_cache: object | None = field(default=None, repr=False, compare=False)
+    _pattern_cache: PatternCache | None = field(default=None, repr=False, compare=False)
     _occupied_cache: set[Coordinate] | None = field(default=None, repr=False, compare=False)
 
     @staticmethod
@@ -320,7 +328,12 @@ class PenteGame:
         new_game.winner = self.winner
         new_game.last_move = self.last_move
         new_game.move_count = self.move_count
-        new_game._pattern_cache = deepcopy(self._pattern_cache)
+        if self._pattern_cache is not None:
+            new_game._pattern_cache = {
+                "lines": self._pattern_cache["lines"].copy(),
+                "totals": self._pattern_cache["totals"].copy(),
+                "vulnerable_totals": self._pattern_cache["vulnerable_totals"].copy(),
+            }
         new_game._occupied_cache = (
             self._occupied_cache.copy() if self._occupied_cache is not None else None
         )

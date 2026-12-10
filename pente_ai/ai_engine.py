@@ -6,7 +6,7 @@ from math import inf
 
 from .enums import Minimax, Stone
 from .game import BOARD_SIZE, Move, PenteGame, Player
-from .heuristics import evaluate
+from .heuristics import evaluate, score_patterns
 
 WIN_SCORE = 1_000_000
 def candidate_moves(game: PenteGame, radius: int = Minimax.RADIUS.value) -> list[Move]:
@@ -56,6 +56,7 @@ def order_moves(game: PenteGame, moves: list[Move], player: Player) -> list[Move
     """Order moves by wins, urgent blocks, captures, then positional value."""
     if not moves:
         return []
+    score_patterns(game, player)
     opponent = Stone.BLACK if player == Stone.WHITE else Stone.WHITE
     opponent_wins = set(immediate_winning_moves(game, opponent))
     scored: list[tuple[float, Move]] = []

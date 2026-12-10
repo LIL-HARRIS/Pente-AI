@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .game import BOARD_SIZE, Move, PenteGame, Player
+from .game import BOARD_SIZE, LineKey, Move, PatternCache, PenteGame, Player
 from .enums import Stone, Heuristic
 
 _WIN_SCORE = 1_000_000
@@ -54,8 +54,7 @@ def _score_patterns_for_both(
 ) -> tuple[dict[Player, int], dict[Player, int]]:
     """Return cached pattern and vulnerable-pair totals for both players."""
     cache = game._pattern_cache
-    required = {"lines", "totals", "vulnerable_totals"}
-    if not isinstance(cache, dict) or not required.issubset(cache):
+    if cache is None:
         line_scores = {}
         totals = {Stone.WHITE: 0, Stone.BLACK: 0}
         vulnerable_totals = {Stone.WHITE: 0, Stone.BLACK: 0}
@@ -66,7 +65,7 @@ def _score_patterns_for_both(
                 totals[side] += value
             for side, value in vulnerable_scores.items():
                 vulnerable_totals[side] += value
-        cache = {
+        cache: PatternCache = {
             "lines": line_scores,
             "totals": totals,
             "vulnerable_totals": vulnerable_totals,
@@ -75,7 +74,7 @@ def _score_patterns_for_both(
     return cache["totals"], cache["vulnerable_totals"]
 
 
-def _all_line_keys() -> list[tuple[int, int, int, int]]:
+def _all_line_keys() -> list[LineKey]:
     """List each row, column, and diagonal exactly once."""
     directions = ((0, 1), (1, 0), (1, 1), (1, -1))
     keys = []
@@ -87,7 +86,7 @@ def _all_line_keys() -> list[tuple[int, int, int, int]]:
     return keys
 
 
-def _line_coordinates(key: tuple[int, int, int, int]) -> list[tuple[int, int]]:
+def _line_coordinates(key: LineKey) -> list[tuple[int, int]]:
     dr, dc, row, col = key
     coordinates = []
     while _BoardHelper.in_bounds(row, col):
@@ -99,7 +98,7 @@ def _line_coordinates(key: tuple[int, int, int, int]) -> list[tuple[int, int]]:
 
 def _line_scores_for_both(
     game: PenteGame,
-    key: tuple[int, int, int, int],
+    key: LineKey,
 ) -> tuple[dict[Player, int], dict[Player, int]]:
     """Score patterns and vulnerable pairs for both players on one line."""
     line = [game.board[row][col] for row, col in _line_coordinates(key)]
@@ -190,8 +189,7 @@ def _update_pattern_cache(
 ) -> None:
     """Recompute only cached lines touched by placed or removed stones."""
     cache = game._pattern_cache
-    required = {"lines", "totals", "vulnerable_totals"}
-    if not isinstance(cache, dict) or not required.issubset(cache):
+    if cache is None:
         return
 
     affected = set()
