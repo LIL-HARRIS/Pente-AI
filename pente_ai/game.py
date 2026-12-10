@@ -70,10 +70,13 @@ class PenteGame:
             raise ValueError(f"Illegal move: ({row}, {col})")
 
         player = self.current_player
+        self.board[row][col] = player
+        captured = tuple(self.find_captures(row, col, player))
+
         record = MoveRecord(
             move=(row, col),
             player=player,
-            captured_positions=(),
+            captured_positions=captured,
             previous_current_player=self.current_player,
             previous_winner=self.winner,
             previous_last_move=self.last_move,
@@ -81,10 +84,7 @@ class PenteGame:
             previous_move_count=self.move_count,
         )
 
-        self.board[row][col] = player
-        captured = tuple(self.find_captures(row, col, player))
         if captured != ():
-            record.captured_positions = captured
             self.captures[player] += 2
             
             for captured_row, captured_col in captured:
