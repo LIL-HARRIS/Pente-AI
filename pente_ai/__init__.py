@@ -3,10 +3,12 @@
 from .ai_engine import (
     candidate_moves,
     choose_move,
+    choose_move_with_stats,
     immediate_winning_moves,
     minimax,
     order_moves,
     node_score,
+    SearchStats,
 )
 from .game import (
     BOARD_SIZE,
@@ -49,10 +51,12 @@ __all__ = [
     "PenteGame",
     "candidate_moves",
     "choose_move",
+    "choose_move_with_stats",
     "immediate_winning_moves",
     "minimax",
     "order_moves",
     "node_score",
+    "SearchStats",
     "evaluate",
     "evaluate_pattern",
     "evaluate_threat",

@@ -25,6 +25,8 @@ An intelligent Pente player. The AI uses Minimax, alpha-beta pruning, and heuris
 
 `choose_move`, `minimax`, `order_moves`, and `node_score` default to the pattern evaluator. Use `get_evaluator(HeuristicType.THREAT)` as the `evaluator` argument to select the threat evaluator without changing the default behavior.
 
+Use `choose_move_with_stats(game, depth, branch_limit, evaluator, use_pruning)` to compare searches with and without alpha-beta pruning. It returns the chosen move and a `SearchStats` instance containing visited nodes, cutoffs, heuristic evaluations, deepest ply, elapsed seconds, best score, and chosen move. Both modes use the same move ordering and branch limit; disabling pruning removes only alpha-beta cutoffs.
+
 ### Shared game-state data structure
 
 `PenteGame` in `pente_ai/game.py` is the shared representation of one position. It is a dataclass, so a new game starts with a separate empty 19×19 board and separate capture counters for White and Black. The UI and AI receive the same object; the UI reads it to display the position, while the AI reads it during search and will use the move/undo API to explore future positions.
