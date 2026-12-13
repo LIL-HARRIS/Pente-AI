@@ -104,34 +104,24 @@ def _line_threats(
     return open_fours, four_threats, open_threes, forks
 
 
-def _captureable_pairs(
-    game: PenteGame,
-    pair_owner: Player,
-    capturing_side: Player,
-) -> int:
-    pairs: set[tuple[tuple[int, int], tuple[int, int]]] = set()
-    directions = (
-        (-1, -1), (-1, 0), (-1, 1), (0, -1),
-        (0, 1), (1, -1), (1, 0), (1, 1),
-    )
-    for row in range(BOARD_SIZE):
-        for col in range(BOARD_SIZE):
-            if game.board[row][col] != Stone.EMPTY:
+def _captureable_pairs(game, pair_owner, capturing_side):
+    board = game.board
+    found = set()
+    for row, col in game.iter_occupied_positions():
+        if board[row][col] != pair_owner:
+            continue
+        for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+            r1, c1 = row + dr, col + dc
+            if not (0 <= r1 < 19 and 0 <= c1 < 19) or board[r1][c1] != pair_owner:
                 continue
-            for dr, dc in directions:
-                first = (row + dr, col + dc)
-                second = (row + 2 * dr, col + 2 * dc)
-                anchor = (row + 3 * dr, col + 3 * dc)
-                if not all(game.in_bounds(r, c) for r, c in (first, second, anchor)):
-                    continue
-                if (
-                    game.board[first[0]][first[1]] == pair_owner
-                    and game.board[second[0]][second[1]] == pair_owner
-                    and game.board[anchor[0]][anchor[1]] == capturing_side
-                ):
-                    pairs.add(tuple(sorted((first, second))))
-    return len(pairs)
-
+            r0, c0 = row - dr, col - dc
+            r2, c2 = row + 2 * dr, col + 2 * dc
+            if not (0 <= r0 < 19 and 0 <= c0 < 19 and 0 <= r2 < 19 and 0 <= c2 < 19):
+                continue
+            a, z = board[r0][c0], board[r2][c2]
+            if (a == Stone.EMPTY and z == capturing_side) or (a == capturing_side and z == Stone.EMPTY):
+                found.add((row, col, dr, dc))
+    return len(found)
 
 def _center_score(game: PenteGame, side: Player) -> int:
     center = BOARD_SIZE // 2
