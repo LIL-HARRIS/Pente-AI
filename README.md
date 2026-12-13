@@ -27,14 +27,14 @@ An intelligent Pente player. The AI uses Minimax, alpha-beta pruning, and heuris
 
 `PenteGame` in `pente_ai/game.py` is the shared representation of one position. It is a dataclass, so a new game starts with a separate empty 19×19 board and separate capture counters for White and Black. The UI and AI receive the same object; the UI reads it to display the position, while the AI reads it during search and will use the move/undo API to explore future positions.
 
-| Field | Type | Meaning |
-|---|---|---|
-| `board` | `list[list[int]]` | 19×19 matrix: `0` empty, `1` White, `2` Black |
-| `current_player` | `int` | Side whose turn it is (`WHITE` or `BLACK`) |
-| `captures` | `dict[int, int]` | Number of opposing stones each player has captured; counts stones, not pairs |
-| `winner` | `int \| None` | Winning side, or `None` while play continues |
-| `last_move` | `tuple[int, int] \| None` | Most recent `(row, column)`, useful for highlighting and local win checks |
-| `move_count` | `int` | Number of moves made, starting at zero |
+| Field            | Type                      | Meaning                                                                      |
+| ---------------- | ------------------------- | ---------------------------------------------------------------------------- |
+| `board`          | `list[list[int]]`         | 19×19 matrix: `0` empty, `1` White, `2` Black                                |
+| `current_player` | `int`                     | Side whose turn it is (`WHITE` or `BLACK`)                                   |
+| `captures`       | `dict[int, int]`          | Number of opposing stones each player has captured; counts stones, not pairs |
+| `winner`         | `int \| None`             | Winning side, or `None` while play continues                                 |
+| `last_move`      | `tuple[int, int] \| None` | Most recent `(row, column)`, useful for highlighting and local win checks    |
+| `move_count`     | `int`                     | Number of moves made, starting at zero                                       |
 
 `MoveRecord` stores the move and the prior values needed to restore the state after AI search. The data structures and default initialization are present; the game-rule and AI methods remain placeholders.
 
@@ -128,7 +128,7 @@ These are the rules based on the written assignment. They intentionally use its 
 
 ### Capturing stones
 
-Capturing occurs if you place one of your stones on both sides of a pair of your opponents stones. For example, if the stones are like this XOO and you place your stone so it becomes XOOX, then your opponents stones are removed from the board, leaving X__X. Capturing is good to slow your opponent from getting 5 in a row, but you can also win at Pente by capturing. If you capture 10 or more of your opponents stones you win (5 or more captures).
+Capturing occurs if you place one of your stones on both sides of a pair of your opponents stones. For example, if the stones are like this XOO and you place your stone so it becomes XOOX, then your opponents stones are removed from the board, leaving X\_\_X. Capturing is good to slow your opponent from getting 5 in a row, but you can also win at Pente by capturing. If you capture 10 or more of your opponents stones you win (5 or more captures).
 
 Another thing to realize is you can't play into a capture. If the board position is like this XO_X, and you place your stone such that the board is like XOOX, then your stones are NOT captured.
 
@@ -158,10 +158,11 @@ pente_ai/
   enums.py         # game enums
   gui.py           # game GUI built with tkinter
 
-main.py            # Start the game GUI 
+main.py            # Start the game GUI
 ```
 
-## install requirments 
+## install requirments
+
 ```
 pip install -r requirment.txt
 ```
@@ -169,3 +170,23 @@ pip install -r requirment.txt
 ## references
 
 **Live website:** https://www.pente.org/gameServer/mmai/
+
+(Heuristic Threat)
+"""Evaluate Pente using explicit tactical threats rather than H1's line scores.
+
+    The terminal check matches Heuristic 1: a win is worth ``_WIN_SCORE`` plus
+    remaining search depth, and a loss is the corresponding negative value.
+    For non-terminal positions, this evaluator counts open fours (two winning
+    endpoints), open threes (including broken threes that can become open
+    fours), and forks (multiple independent open-three/open-four threats).
+    These are tactical continuations, rather than H1's weighted totals for
+    maximal runs and one-gap line patterns.
+
+    It separately rewards capture opportunities against an opponent pair and
+    penalizes pairs the opponent can capture on their next move. Captured-stone
+    progress has a quadratic bonus from six stones onward, emphasizing the
+    capture-win threshold instead of H1's pair-based progress scale. A small
+    center-proximity term favors stones near the board center, and a tempo term
+    favors the side currently to move. The result is always from ``player``'s
+    perspective: that side's total minus the opponent's total.
+    """

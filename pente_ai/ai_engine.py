@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from math import inf
 
-from .enums import Minimax, Stone
+from .enums import HeuristicType, Minimax, Stone
 from .game import BOARD_SIZE, Move, PenteGame, Player
-from .heuristics import evaluate, score_patterns
+from .heuristics import evaluate_pattern, score_patterns
+from .heuristics_registry import Evaluator, get_evaluator
 
 WIN_SCORE = 1_000_000
 def candidate_moves(game: PenteGame, radius: int = Minimax.RADIUS.value) -> list[Move]:
@@ -52,7 +53,12 @@ def immediate_winning_moves(game: PenteGame, player: Player) -> list[Move]:
     return winning
 
 
-def order_moves(game: PenteGame, moves: list[Move], player: Player) -> list[Move]:
+def order_moves(
+    game: PenteGame,
+    moves: list[Move],
+    player: Player,
+    evaluator: Evaluator = evaluate_pattern,
+) -> list[Move]:
     """Order moves by wins, urgent blocks, captures, then positional value."""
     if not moves:
         return []
@@ -69,7 +75,7 @@ def order_moves(game: PenteGame, moves: list[Move], player: Player) -> list[Move
         else:
             # Occupying an opponent's immediate winning point prevents that
             # threat; evaluation also rewards creating our own threats.
-            score = evaluate(projected, player, move, 0)
+            score = evaluator(projected, player, move, 0)
             if move in opponent_wins:
                 score += WIN_SCORE // 2
             captured = projected.captures[player] - game.captures[player]
@@ -79,14 +85,20 @@ def order_moves(game: PenteGame, moves: list[Move], player: Player) -> list[Move
     return [move for _, move in scored]
 
 
-def node_score(game: PenteGame, player: Player, move: Move, depth_remaining: int) -> float:
+def node_score(
+    game: PenteGame,
+    player: Player,
+    move: Move,
+    depth_remaining: int,
+    evaluator: Evaluator = evaluate_pattern,
+) -> float:
     """Score a terminal win or loss, preferring faster wins and slower losses."""
     if game.winner is not None:
         winner = game.winner
     else:
         winner = game.check_winner(*move, player)
     if winner is None:
-        return evaluate(game, player, move, depth_remaining)
+        return float(evaluator(game, player, move, depth_remaining))
     bonus = max(0, depth_remaining)
     return float(WIN_SCORE + bonus if winner == player else -WIN_SCORE - bonus)
 
@@ -98,25 +110,26 @@ def minimax(
     alpha: float,
     beta: float,
     branch_limit: int = Minimax.BRANCH_LIMIT.value,
+    evaluator: Evaluator = evaluate_pattern,
 ) -> float:
     """Search from ``ai_player``'s perspective using alpha-beta pruning."""
     if game.winner is not None:
         return float(WIN_SCORE + depth if game.winner == ai_player else -WIN_SCORE - depth)
     if depth <= 0 or game.is_game_over():
-        if game.last_move is None:
-            return float(evaluate(game, ai_player, (BOARD_SIZE // 2, BOARD_SIZE // 2), 0))
-        return float(evaluate(game, ai_player, game.last_move, 0))
+        move = game.last_move or (BOARD_SIZE // 2, BOARD_SIZE // 2)
+        return node_score(game, ai_player, move, 0, evaluator)
 
-    moves = order_moves(game, candidate_moves(game), game.current_player)
+    moves = order_moves(game, candidate_moves(game), game.current_player, evaluator)
     moves = moves[:max(1, int(branch_limit))]
     if not moves:
-        return float(evaluate(game, ai_player, game.last_move or (BOARD_SIZE // 2, BOARD_SIZE // 2), 0))
+        move = game.last_move or (BOARD_SIZE // 2, BOARD_SIZE // 2)
+        return node_score(game, ai_player, move, 0, evaluator)
 
     maximizing = game.current_player == ai_player
     best = -inf if maximizing else inf
     for move in moves:
         game.make_move(*move)
-        score = minimax(game, depth - 1, ai_player, alpha, beta, branch_limit)
+        score = minimax(game, depth - 1, ai_player, alpha, beta, branch_limit, evaluator)
         game.undo_move()
         if maximizing:
             best = max(best, score)
@@ -133,6 +146,7 @@ def choose_move(
     game: PenteGame,
     depth: int = Minimax.DEPTH.value,
     branch_limit: int = Minimax.BRANCH_LIMIT.value,
+    evaluator: Evaluator = evaluate_pattern,
 ) -> Move | None:
     """Choose a move for the side to move using Minimax and alpha-beta."""
     if game.is_game_over():
@@ -155,15 +169,23 @@ def choose_move(
             if projected.winner == player or not immediate_winning_moves(projected, opponent):
                 safe.append(move)
         if safe:
-            return order_moves(game, safe, player)[0]
+            return order_moves(game, safe, player, evaluator)[0]
 
-    ordered = order_moves(game, moves, player)[:max(1, int(branch_limit))]
+    ordered = order_moves(game, moves, player, evaluator)[:max(1, int(branch_limit))]
     best_move = ordered[0]
     best_score = -inf
     alpha, beta = -inf, inf
     for move in ordered:
         game.make_move(*move)
-        score = minimax(game, max(0, int(depth) - 1), player, alpha, beta, branch_limit)
+        score = minimax(
+            game,
+            max(0, int(depth) - 1),
+            player,
+            alpha,
+            beta,
+            branch_limit,
+            evaluator,
+        )
         game.undo_move()
         if score > best_score:
             best_score, best_move = score, move

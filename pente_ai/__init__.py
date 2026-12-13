@@ -19,16 +19,20 @@ from .game import (
 )
 from .heuristics import (
     evaluate,
+    evaluate_pattern,
     score_capture_progress,
     score_patterns,
     score_vulnerable_pairs,
 )
-from .enums import Stone, Minimax, Heuristic
+from .heuristics_registry import get_evaluator
+from .heuristics_threat import evaluate_threat
+from .enums import Stone, Minimax, Heuristic, HeuristicType
 
 __all__ = [
     "Stone",
     "Minimax",
     "Heuristic",
+    "HeuristicType",
     "BOARD_SIZE",
     "Board",
     "Coordinate",
@@ -50,6 +54,9 @@ __all__ = [
     "order_moves",
     "node_score",
     "evaluate",
+    "evaluate_pattern",
+    "evaluate_threat",
+    "get_evaluator",
     "score_capture_progress",
     "score_patterns",
     "score_vulnerable_pairs",

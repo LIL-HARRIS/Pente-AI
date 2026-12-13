@@ -42,6 +42,9 @@ def evaluate(game: PenteGame, player: Player, move: Move, depth_remaining: int) 
     return player_score - opponent_score
 
 
+evaluate_pattern = evaluate
+
+
 def score_patterns(game: PenteGame, player: Player) -> int:
     """Score maximal runs plus one-gap threes and fours in four directions."""
     _BoardHelper.validate_inputs(game, player)
