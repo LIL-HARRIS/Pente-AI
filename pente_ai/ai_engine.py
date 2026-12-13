@@ -6,10 +6,13 @@ from math import inf
 
 from .enums import HeuristicType, Minimax, Stone
 from .game import BOARD_SIZE, Move, PenteGame, Player
-from .heuristics import evaluate_pattern, score_patterns
+from .heuristics import score_patterns
 from .heuristics_registry import Evaluator, get_evaluator
 
 WIN_SCORE = 1_000_000
+DEFAULT_EVALUATOR = get_evaluator(HeuristicType.PATTERN)
+
+
 def candidate_moves(game: PenteGame, radius: int = Minimax.RADIUS.value) -> list[Move]:
     """Return empty points within ``radius`` of a stone, in board order.
 
@@ -57,7 +60,7 @@ def order_moves(
     game: PenteGame,
     moves: list[Move],
     player: Player,
-    evaluator: Evaluator = evaluate_pattern,
+    evaluator: Evaluator = DEFAULT_EVALUATOR,
 ) -> list[Move]:
     """Order moves by wins, urgent blocks, captures, then positional value."""
     if not moves:
@@ -90,7 +93,7 @@ def node_score(
     player: Player,
     move: Move,
     depth_remaining: int,
-    evaluator: Evaluator = evaluate_pattern,
+    evaluator: Evaluator = DEFAULT_EVALUATOR,
 ) -> float:
     """Score a terminal win or loss, preferring faster wins and slower losses."""
     if game.winner is not None:
@@ -110,7 +113,7 @@ def minimax(
     alpha: float,
     beta: float,
     branch_limit: int = Minimax.BRANCH_LIMIT.value,
-    evaluator: Evaluator = evaluate_pattern,
+    evaluator: Evaluator = DEFAULT_EVALUATOR,
 ) -> float:
     """Search from ``ai_player``'s perspective using alpha-beta pruning."""
     if game.winner is not None:
@@ -146,7 +149,7 @@ def choose_move(
     game: PenteGame,
     depth: int = Minimax.DEPTH.value,
     branch_limit: int = Minimax.BRANCH_LIMIT.value,
-    evaluator: Evaluator = evaluate_pattern,
+    evaluator: Evaluator = DEFAULT_EVALUATOR,
 ) -> Move | None:
     """Choose a move for the side to move using Minimax and alpha-beta."""
     if game.is_game_over():

@@ -19,9 +19,11 @@ An intelligent Pente player. The AI uses Minimax, alpha-beta pruning, and heuris
 ```
 
 - **Game rules** own the board, turns, legal move validation, captures, win detection, and reversible moves for search.
-- **Move search** generates a reduced set of candidate moves, orders them, and explores them with Minimax and alpha-beta pruning.
-- **Heuristics** score non-terminal positions from a selected player's perspective, including line patterns, capture progress, and capture risks.
+- **Move search** generates a reduced set of candidate moves, orders them, and explores them with Minimax and alpha-beta pruning. An evaluator callable is threaded through candidate scoring and search.
+- **Heuristics** provide two selectable evaluators: `PATTERN` preserves the original line-pattern scoring, while `THREAT` scores open threes/fours, forks, capture tactics, capture-win progress, center proximity, and tempo.
 - **GUI** displays the board and passes user-selected moves to the game rules. It must not duplicate game rules.
+
+`choose_move`, `minimax`, `order_moves`, and `node_score` default to the pattern evaluator. Use `get_evaluator(HeuristicType.THREAT)` as the `evaluator` argument to select the threat evaluator without changing the default behavior.
 
 ### Shared game-state data structure
 
@@ -189,4 +191,42 @@ pip install -r requirment.txt
     center-proximity term favors stones near the board center, and a tempo term
     favors the side currently to move. The result is always from ``player``'s
     perspective: that side's total minus the opponent's total.
+    """
+
+"""Score the position with a tactical threat model (Heuristic 2).
+
+    Terminal positions use the same convention as Heuristic 1: a win scores
+    ``_WIN_SCORE`` plus non-negative remaining depth, and a loss scores the
+    corresponding negative value.
+
+    For a non-terminal position, open fours are four stones with two empty
+    endpoints, so either endpoint can complete five in a row. One-point fours
+    have a single completion square. Open threes include contiguous
+    ``.XXX.`` formations and broken threes that can become an open four with
+    one placement. Multiple open-three/open-four formations receive a large
+    fork bonus because they create more than one urgent continuation.
+
+    Capture tactics are counted separately from line threats: a side gains
+    value for an opponent pair it can capture on a following move and loses
+    value for each of its own pairs exposed to capture. Existing captured
+    stones receive a base bonus plus a quadratic increase from six stones
+    onward, reflecting the strong tactical pressure near the ten-stone win
+    threshold. Each stone also receives a small center-proximity bonus, and
+    the side currently to move receives tempo.
+
+    Unlike Heuristic 1, which scores maximal runs, one-gap patterns, and
+    vulnerable pairs with fixed pattern values, this evaluator scores
+    completion opportunities, forks, capture tactics, capture-win progress,
+    board location, and initiative. The returned score is the selected
+    player's total minus the opponent's total.
+    """
+
+        """Combine line threats, capture tactics, capture progress, and location."""
+
+            """Reward stones near the center with a small Chebyshev-distance bonus."""
+
+    """Count distinct capturable pairs for either the attacker or defender.
+
+    ``pair_owner`` identifies the side whose two stones form the pair, while
+    ``capturing_side`` must already have the anchor stone beyond that pair.
     """

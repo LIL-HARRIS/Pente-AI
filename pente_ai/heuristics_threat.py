@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-from .enums import HeuristicThreat 
-
-from .enums import Stone
+from .enums import HeuristicThreat, Stone
 from .game import BOARD_SIZE, Move, PenteGame, Player
 
 _WIN_SCORE = 1_000_000
-
 
 
 def evaluate_threat(
@@ -17,6 +14,7 @@ def evaluate_threat(
     move: Move,
     depth_remaining: int,
 ) -> int:
+    
     if game is None or player not in (Stone.WHITE, Stone.BLACK):
         raise ValueError("invalid inputs")
 
@@ -68,7 +66,6 @@ def _line_threats(
     game: PenteGame,
     side: Player,
 ) -> tuple[int, int, int, int]:
-    """Count open fours, one-point fours, open threes, and fork branches."""
     open_fours = 0
     four_threats = 0
     open_threes = 0
@@ -112,7 +109,6 @@ def _captureable_pairs(
     pair_owner: Player,
     capturing_side: Player,
 ) -> int:
-    """Count distinct pairs a legal next placement could capture."""
     pairs: set[tuple[tuple[int, int], tuple[int, int]]] = set()
     directions = (
         (-1, -1), (-1, 0), (-1, 1), (0, -1),
@@ -138,7 +134,6 @@ def _captureable_pairs(
 
 
 def _center_score(game: PenteGame, side: Player) -> int:
-    """Give each stone a small, distance-scaled center-proximity value."""
     center = BOARD_SIZE // 2
     total = 0
     for row in range(BOARD_SIZE):
