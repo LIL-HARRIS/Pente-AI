@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from math import inf
 from time import perf_counter
@@ -51,12 +53,69 @@ def candidate_moves(game: PenteGame, radius: int = Minimax.RADIUS.value) -> list
     return sorted(points)
 
 
-def _project_move(game: PenteGame, move: Move, player: Player) -> PenteGame:
-    """Return a copy with ``move`` played by the requested side."""
-    projected = game.copy()
-    projected.current_player = player
-    projected.make_move(*move)
-    return projected
+@contextmanager
+def _project_move(
+    game: PenteGame, move: Move, player: Player
+) -> Generator[PenteGame, None, None]:
+    """Temporarily play ``move`` for ``player`` on ``game`` and undo it."""
+    previous_player = game.current_player
+    previous_pattern_cache = game._pattern_cache
+    previous_occupied_cache = game._occupied_cache
+    previous_occupied_positions = (
+        None if previous_occupied_cache is None else previous_occupied_cache.copy()
+    )
+
+    pattern_lines = {}
+    pattern_totals = None
+    vulnerable_totals = None
+    if previous_pattern_cache is not None:
+        row, col = move
+        previous_cell = game.board[row][col]
+        game.board[row][col] = player
+        try:
+            captured_positions = game.find_captures(row, col, player)
+        finally:
+            game.board[row][col] = previous_cell
+        affected_lines = set()
+        for changed_row, changed_col in ((row, col), *captured_positions):
+            for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+                start_row, start_col = changed_row, changed_col
+                while game.in_bounds(start_row - dr, start_col - dc):
+                    start_row -= dr
+                    start_col -= dc
+                affected_lines.add((dr, dc, start_row, start_col))
+        pattern_lines = {
+            key: previous_pattern_cache["lines"][key] for key in affected_lines
+        }
+        pattern_totals = previous_pattern_cache["totals"].copy()
+        vulnerable_totals = previous_pattern_cache["vulnerable_totals"].copy()
+
+    game.current_player = player
+    try:
+        game.make_move(*move)
+        try:
+            yield game
+        finally:
+            game._pattern_cache = None
+            game.undo_move()
+            game._pattern_cache = previous_pattern_cache
+            if previous_pattern_cache is not None:
+                assert pattern_totals is not None
+                assert vulnerable_totals is not None
+                previous_pattern_cache["lines"].update(pattern_lines)
+                previous_pattern_cache["totals"].clear()
+                previous_pattern_cache["totals"].update(pattern_totals)
+                previous_pattern_cache["vulnerable_totals"].clear()
+                previous_pattern_cache["vulnerable_totals"].update(
+                    vulnerable_totals
+                )
+            game._occupied_cache = previous_occupied_cache
+            if previous_occupied_cache is not None:
+                assert previous_occupied_positions is not None
+                previous_occupied_cache.clear()
+                previous_occupied_cache.update(previous_occupied_positions)
+    finally:
+        game.current_player = previous_player
 
 
 def immediate_winning_moves(game: PenteGame, player: Player) -> list[Move]:
@@ -65,9 +124,9 @@ def immediate_winning_moves(game: PenteGame, player: Player) -> list[Move]:
         return []
     winning = []
     for move in candidate_moves(game):
-        projected = _project_move(game, move, player)
-        if projected.winner == player:
-            winning.append(move)
+        with _project_move(game, move, player) as projected:
+            if projected.winner == player:
+                winning.append(move)
     return winning
 
 
@@ -88,19 +147,19 @@ def order_moves(
     for move in moves:
         if not game.is_legal_move(*move):
             continue
-        projected = _project_move(game, move, player)
-        if projected.winner == player:
-            score = WIN_SCORE
-        else:
-            # Occupying an opponent's immediate winning point prevents that
-            # threat; evaluation also rewards creating our own threats.
-            if stats is not None:
-                stats.leaf_evals += 1
-            score = evaluator(projected, player, move, 0)
-            if move in opponent_wins:
-                score += WIN_SCORE // 2
-            captured = projected.captures[player] - game.captures[player]
-            score += captured * 2_000
+        with _project_move(game, move, player) as projected:
+            if projected.winner == player:
+                score = WIN_SCORE
+            else:
+                # Occupying an opponent's immediate winning point prevents that
+                # threat; evaluation also rewards creating our own threats.
+                if stats is not None:
+                    stats.leaf_evals += 1
+                score = evaluator(projected, player, move, 0)
+                if move in opponent_wins:
+                    score += WIN_SCORE // 2
+                captured = projected.captures[player] - game.captures[player]
+                score += captured * 2_000
         scored.append((score, move))
     scored.sort(key=lambda item: (-item[0], item[1]))
     return [move for _, move in scored]
@@ -250,14 +309,19 @@ def _choose_move(
     if threats:
         safe = []
         for move in moves:
-            projected = _project_move(game, move, player)
-            if projected.winner == player or not immediate_winning_moves(projected, opponent):
-                safe.append(move)
+            with _project_move(game, move, player) as projected:
+                if (
+                    projected.winner == player
+                    or not immediate_winning_moves(projected, opponent)
+                ):
+                    safe.append(move)
         if safe:
             ordered_safe = order_moves(game, safe, player, evaluator, stats)
             chosen = ordered_safe[0]
-            resulting_game = _project_move(game, chosen, player)
-            score = node_score(resulting_game, player, chosen, 0, evaluator, stats)
+            with _project_move(game, chosen, player) as resulting_game:
+                score = node_score(
+                    resulting_game, player, chosen, 0, evaluator, stats
+                )
             return chosen, score
 
     ordered = order_moves(game, moves, player, evaluator, stats)[
