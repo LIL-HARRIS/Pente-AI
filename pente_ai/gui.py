@@ -1,7 +1,8 @@
 import tkinter as tk
 import customtkinter as ctk
-from .enums import Stone
+from .enums import HeuristicType, Stone
 from .game import PenteGame
+from .heuristics_registry import get_evaluator
 
 BOARD_SIZE = 19
 CANVAS_SIZE = 650
@@ -10,6 +11,13 @@ spacing = (CANVAS_SIZE - 2 * MARGIN) / (BOARD_SIZE - 1)  # distance between inte
 STONE_RADIUS = spacing * 0.42                            # stone size scales with the grid
 STAR_RADIUS = 4
 STAR_POINTS = [(r, c) for r in (3, 9, 15) for c in (3, 9, 15)]
+
+
+# Names shown in the selector, mapped to the evaluator they pick
+HEURISTICS = {
+    "Heuristic 1: Pattern": HeuristicType.PATTERN,
+    "Heuristic 2: Threat": HeuristicType.THREAT,
+}
 
 
 # ---- Theme colors (edit these to restyle everything) ----
@@ -71,6 +79,18 @@ class PenteApp:
         )
 
 
+        heuristic_label = ctk.CTkLabel(
+            control_frame, text="AI heuristic",
+            font=("Arial", 12, "bold"), text_color="white"
+        )
+        self.heuristic_name = tk.StringVar(value=next(iter(HEURISTICS)))
+        heuristic_menu = ctk.CTkOptionMenu(
+            control_frame, values=list(HEURISTICS), variable=self.heuristic_name,
+            font=("Arial", 12, "bold"),
+            fg_color=BG_PANEL, button_color=BG_PANEL, button_hover_color=BG_HOVER,
+            text_color="white", corner_radius=14, height=44
+        )
+
         self.board = tk.Canvas(
             board_frame,
             width=CANVAS_SIZE,
@@ -87,6 +107,8 @@ class PenteApp:
         self.turn_label.pack(pady=20, padx=15, fill="x")
         self.black_captured_label.pack(pady=10, padx=15, fill="x")
         self.white_captured_label.pack(pady=10, padx=15, fill="x")
+        heuristic_label.pack(pady=(20, 0))
+        heuristic_menu.pack(pady=5, padx=15, fill="x")
 
         board_frame.configure(width=700, height=700)
         control_frame.configure(width=250, height=700)
@@ -156,7 +178,8 @@ class PenteApp:
     def play_ai_move(self):
         self._ai_job = None
         try:
-            move = self.ai_move_fn(self.game)
+            evaluator = get_evaluator(HEURISTICS[self.heuristic_name.get()])
+            move = self.ai_move_fn(self.game, evaluator=evaluator)
             if move is not None:
                 self.game.make_move(*move)
                 self.refresh_board()
