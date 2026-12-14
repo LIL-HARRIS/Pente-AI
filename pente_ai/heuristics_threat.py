@@ -66,42 +66,49 @@ def _line_threats(
     game: PenteGame,
     side: Player,
 ) -> tuple[int, int, int, int]:
-    open_fours = 0
-    four_threats = 0
-    open_threes = 0
+    """Count each threat once, identified by the stones that form it.
+
+    Overlapping windows see the same stones several times, so threats are
+    collected in sets rather than counted per window.
+    """
+    open_fours: set[frozenset[tuple[int, int]]] = set()
+    fours: set[frozenset[tuple[int, int]]] = set()
+    threes: set[frozenset[tuple[int, int]]] = set()
+
     for coordinates in _all_lines():
         line = [game.board[row][col] for row, col in coordinates]
+        if line.count(side) < 3:
+            continue
         for start in range(len(line)):
-            if start + 6 <= len(line):
-                window = line[start : start + 6]
-                middle = window[1:5]
-                if (
-                    window[0] == Stone.EMPTY
-                    and window[5] == Stone.EMPTY
-                    and middle.count(side) == 4
-                ):
-                    open_fours += 1
-                elif (
-                    window[0] == Stone.EMPTY
-                    and window[5] == Stone.EMPTY
-                    and middle.count(side) == 3
-                    and middle.count(Stone.EMPTY) == 1
-                ):
-                    open_threes += 1
+            for size in (5, 6):
+                if start + size > len(line):
+                    continue
+                window = line[start : start + size]
+                if window.count(side) < 3:
+                    continue
+                stones = frozenset(
+                    coordinates[start + i]
+                    for i, cell in enumerate(window)
+                    if cell == side
+                )
+                if size == 5:
+                    if len(stones) == 4 and window.count(Stone.EMPTY) == 1:
+                        fours.add(stones)
+                elif window[0] == Stone.EMPTY and window[5] == Stone.EMPTY:
+                    middle = window[1:5]
+                    if middle.count(side) == 4:
+                        open_fours.add(stones)
+                    elif middle.count(side) == 3 and middle.count(Stone.EMPTY) == 1:
+                        threes.add(stones)
 
-            if start + 5 <= len(line):
-                window = line[start : start + 5]
-                if window.count(side) == 4 and window.count(Stone.EMPTY) == 1:
-                    four_threats += 1
-                elif (
-                    window[0] == Stone.EMPTY
-                    and window[4] == Stone.EMPTY
-                    and window[1:4].count(side) == 3
-                ):
-                    open_threes += 1
+    # An open four is not also a simple four, and a three that is part of a
+    # four is not a separate threat.
+    four_threats = fours - open_fours
+    all_fours = fours | open_fours
+    open_threes = {three for three in threes if not any(three < four for four in all_fours)}
 
-    forks = min(3, max(0, open_fours + open_threes - 1))
-    return open_fours, four_threats, open_threes, forks
+    forks = min(3, max(0, len(open_fours) + len(open_threes) - 1))
+    return len(open_fours), len(four_threats), len(open_threes), forks
 
 
 def _captureable_pairs(game, pair_owner, capturing_side):
