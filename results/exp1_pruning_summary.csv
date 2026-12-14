@@ -1,0 +1,5 @@
+heuristic,depth,positions,nodes_no_pruning,nodes_with_pruning,node_reduction_pct,cutoffs_avg,leaf_evals_no_pruning,leaf_evals_with_pruning,seconds_no_pruning,seconds_with_pruning,speedup_x,same_move_pct
+PATTERN,1,6,12.0,12.0,0.0,0.0,68.2,68.2,0.059,0.052,1.13,100.0
+PATTERN,2,6,156.0,40.8,73.8,10.5,933.7,818.5,0.628,0.522,1.2,100.0
+THREAT,1,6,12.0,12.0,0.0,0.0,68.2,68.2,0.493,0.432,1.14,100.0
+THREAT,2,6,156.0,40.5,74.0,10.5,913.3,797.8,4.904,4.504,1.09,100.0

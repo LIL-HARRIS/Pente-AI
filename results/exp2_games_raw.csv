@@ -1,0 +1,4 @@
+matchup,a_is_white,result,how,moves,a_sec_per_move,b_sec_per_move
+PATTERN d2 vs THREAT d2,True,B,five in a row,26,0.4443499825462244,1.491664666363001
+PATTERN d2 vs THREAT d2,False,B,five in a row,19,0.2802988921419975,1.3697974902506758
+PATTERN d2 vs THREAT d2,True,B,five in a row,28,0.4039698339165625,1.8885505984168656

@@ -1,0 +1,2 @@
+matchup,games,A_wins,B_wins,draws,A_win_pct,wins_by_five,wins_by_captures,avg_moves,A_sec_per_move,B_sec_per_move
+PATTERN d2 vs THREAT d2,3,0,3,0,0.0,3,0,24.3,0.376,1.583
