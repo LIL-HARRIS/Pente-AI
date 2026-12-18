@@ -130,18 +130,32 @@ def _captureable_pairs(game, pair_owner, capturing_side):
                 found.add((row, col, dr, dc))
     return len(found)
 
-def _center_score(game: PenteGame, side: Player) -> int:
+def _build_center_table() -> list[list[int]]:
     center = BOARD_SIZE // 2
-    total = 0
-    for row in range(BOARD_SIZE):
-        for col in range(BOARD_SIZE):
-            if game.board[row][col] == side:
-                distance = max(abs(row - center), abs(col - center))
-                total += max(0, center - distance) * HeuristicThreat.CENTER_PROXIMITY.value
-    return total
+    weight = HeuristicThreat.CENTER_PROXIMITY.value
+    return [
+        [
+            max(0, center - max(abs(row - center), abs(col - center))) * weight
+            for col in range(BOARD_SIZE)
+        ]
+        for row in range(BOARD_SIZE)
+    ]
 
 
-def _all_lines() -> list[list[tuple[int, int]]]:
+_CENTER_TABLE = _build_center_table()
+
+
+def _center_score(game: PenteGame, side: Player) -> int:
+    """Reward stones near the center (table built once, looked up per stone)."""
+    board = game.board
+    return sum(
+        _CENTER_TABLE[row][col]
+        for row, col in game.iter_occupied_positions()
+        if board[row][col] == side
+    )
+
+
+def _build_all_lines() -> tuple[tuple[tuple[int, int], ...], ...]:
     """Return each row, column, and diagonal exactly once."""
     lines = []
     for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
@@ -155,5 +169,13 @@ def _all_lines() -> list[list[tuple[int, int]]]:
                     line.append((current_row, current_col))
                     current_row += dr
                     current_col += dc
-                lines.append(line)
-    return lines
+                lines.append(tuple(line))
+    return tuple(lines)
+
+
+# The lines never change, so build them once instead of on every evaluation.
+_LINES = _build_all_lines()
+
+
+def _all_lines() -> tuple[tuple[tuple[int, int], ...], ...]:
+    return _LINES
