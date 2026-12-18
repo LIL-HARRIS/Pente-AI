@@ -1,0 +1,19 @@
+"tkinter"
+sudo dnf install python3-tkinter
+"Creating new Virtual Environment"
+python3 -m venv venv
+source venv/bin/activate
+
+
+
+"For Libs"
+pip install -r requirment.txt
+
+"Run"
+python main.py
+
+"benchmark"
+python benchmark.py
+
+"For remove the Virtual Environment"
+rm -rf venv 
